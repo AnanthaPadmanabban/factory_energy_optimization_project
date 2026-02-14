@@ -1,0 +1,36 @@
+# ==============================================================================
+#  Factory Energy Optimizer — Configuration
+# ==============================================================================
+#  Modify these values to customize the simulation and optimization parameters.
+#  All settings have sensible defaults; the optimizer will work out-of-the-box.
+# ==============================================================================
+
+# --- Data Generation --------------------------------------------------------
+num_rows: 1000                        # Number of hourly data points to simulate
+
+# --- Power Factor Correction ------------------------------------------------
+target_power_factor: 0.98             # Desired corrected power factor (0 < PF ≤ 1)
+
+# --- Cost Parameters --------------------------------------------------------
+electricity_rate_per_kwh: 0.12        # $/kWh — electricity unit price
+demand_charge_per_kva: 15.0           # $/kVA per month — utility demand charge
+
+# --- Output -----------------------------------------------------------------
+output_dir: "."                       # Directory for generated reports and charts
+
+# --- ML Model (Demand Predictor) --------------------------------------------
+model:
+  n_estimators: 200                   # Number of trees in the Random Forest
+  max_depth: 12                       # Maximum tree depth
+  min_samples_split: 5                # Minimum samples to split an internal node
+  test_size: 0.2                      # Fraction of data used for testing
+  random_state: 42                    # Reproducibility seed
+
+# --- Pipeline ---------------------------------------------------------------
+#  Ordered list of plugins to execute. Comment out any step to skip it.
+pipeline:
+  - DataGenerator
+  - DemandPredictor
+  - PowerFactorOptimizer
+  - Visualizer
+  - ReportGenerator
