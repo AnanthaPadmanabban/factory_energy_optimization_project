@@ -26,11 +26,42 @@ model:
   test_size: 0.2                      # Fraction of data used for testing
   random_state: 42                    # Reproducibility seed
 
+# --- Renewable Energy ---------------------------------------------------
+renewable:
+  solar_capacity_kw: 200              # Peak solar array output (kW)
+  wind_capacity_kw: 150               # Rated wind turbine output (kW)
+  cloud_cover_factor: 0.3             # Cloud attenuation factor (0 = clear, 1 = overcast)
+
+# --- Deep Learning Model ------------------------------------------------
+deep_model:
+  lstm_hidden_size: 64                # LSTM hidden layer size
+  lstm_num_layers: 2                  # Number of LSTM layers
+  transformer_heads: 4                # Number of attention heads
+  sequence_length: 24                 # Look-back window (hours)
+  epochs: 50                          # Training epochs
+  learning_rate: 0.001                # Adam learning rate
+  batch_size: 32                      # Mini-batch size
+
+# --- RL Capacitor Controller --------------------------------------------
+rl_controller:
+  episodes: 200                       # Number of RL training episodes
+  gamma: 0.99                         # Discount factor
+  epsilon_start: 1.0                  # Initial exploration rate
+  epsilon_end: 0.05                   # Minimum exploration rate
+  epsilon_decay: 0.995                # Epsilon decay per episode
+  learning_rate: 0.001                # DQN learning rate
+  replay_buffer_size: 10000           # Experience replay buffer size
+  batch_size: 64                      # RL mini-batch size
+  capacitor_step_kvar: 50             # Capacitor bank step size (kVAR)
+  max_capacitor_kvar: 500             # Maximum capacitor bank capacity (kVAR)
+
 # --- Pipeline ---------------------------------------------------------------
 #  Ordered list of plugins to execute. Comment out any step to skip it.
 pipeline:
   - DataGenerator
   - DemandPredictor
+  - DeepDemandPredictor
   - PowerFactorOptimizer
+  - RLCapacitorController
   - Visualizer
   - ReportGenerator

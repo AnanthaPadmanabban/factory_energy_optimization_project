@@ -3,10 +3,8 @@
 Report Generator Plugin
 =======================
 Calculates energy savings and exports all results to a multi-sheet Excel
-workbook.
-
-This is a direct extraction of the original ``CalculateEnergySavings()`` and
-``GenerateReport()`` functions — no logic has been changed.
+workbook.  Extended with **Model Comparison**, **RL Results**, and
+**Renewable Generation** sheets.
 """
 
 from __future__ import annotations
@@ -20,8 +18,7 @@ from delta_energy_optimizer.core.plugin_base import PluginBase
 from delta_energy_optimizer.utils.logging import Logger
 
 
-# ─── Pure computation functions (unchanged from original) ────────────────────
-
+# ─── Pure computation functions ──────────────────────────────────────────────
 
 def CalculateEnergySavings(
     OptimizedDf: pd.DataFrame,
@@ -92,13 +89,20 @@ def GenerateReport(
     OptimizedData: pd.DataFrame,
     SavingsSummary: dict,
     FilePath: str = "EnergySavingsReport.xlsx",
+    ModelComparison: pd.DataFrame | None = None,
+    RLvsStatic: pd.DataFrame | None = None,
 ) -> str:
     """Export all results to a multi-sheet Excel workbook."""
     SummaryDf = pd.DataFrame(SavingsSummary)
 
+    # Prepare raw data — drop internal columns for clean export
+    ExportRaw = RawData.copy()
+    DropCols = [c for c in ExportRaw.columns if c.startswith("_")]
+    ExportRaw = ExportRaw.drop(columns=DropCols, errors="ignore")
+
     with pd.ExcelWriter(FilePath, engine="openpyxl") as Writer:
-        # Sheet 1: Raw Sensor Data
-        RawData.to_excel(Writer, sheet_name="Raw Power Data", index=False)
+        # Sheet 1: Raw Sensor Data (with renewables)
+        ExportRaw.to_excel(Writer, sheet_name="Raw Power Data", index=False)
 
         # Sheet 2: Optimization Results
         OptimizedData.to_excel(
@@ -110,7 +114,44 @@ def GenerateReport(
             Writer, sheet_name="Energy Savings Summary", index=False
         )
 
-        # Adjust column widths for readability
+        # Sheet 4: Model Comparison
+        if ModelComparison is not None:
+            ModelComparison.to_excel(
+                Writer, sheet_name="Model Comparison", index=False
+            )
+
+        # Sheet 5: RL Results
+        if RLvsStatic is not None:
+            RLvsStatic.to_excel(
+                Writer, sheet_name="RL vs Static", index=False
+            )
+
+        # Sheet 6: Renewable Generation Summary
+        RenCols = ["SolarPower_kW", "WindPower_kW", "RenewablePenetration"]
+        if all(c in RawData.columns for c in RenCols):
+            RenSummary = pd.DataFrame({
+                "Metric": [
+                    "Total Solar Generation (kWh)",
+                    "Total Wind Generation (kWh)",
+                    "Peak Solar Output (kW)",
+                    "Peak Wind Output (kW)",
+                    "Avg Renewable Penetration",
+                    "Max Renewable Penetration",
+                ],
+                "Value": [
+                    f"{RawData['SolarPower_kW'].sum():.1f}",
+                    f"{RawData['WindPower_kW'].sum():.1f}",
+                    f"{RawData['SolarPower_kW'].max():.1f}",
+                    f"{RawData['WindPower_kW'].max():.1f}",
+                    f"{RawData['RenewablePenetration'].mean():.2%}",
+                    f"{RawData['RenewablePenetration'].max():.2%}",
+                ],
+            })
+            RenSummary.to_excel(
+                Writer, sheet_name="Renewable Summary", index=False
+            )
+
+        # Adjust column widths
         for SheetName in Writer.sheets:
             Worksheet = Writer.sheets[SheetName]
             for Column in Worksheet.columns:
@@ -130,15 +171,10 @@ def GenerateReport(
 
 # ─── Plugin wrapper ─────────────────────────────────────────────────────────
 
-
 class ReportGeneratorPlugin(PluginBase):
     """Pipeline plugin for energy savings calculation and Excel export."""
 
     _Log = Logger(Prefix="REPORT")
-
-    # ------------------------------------------------------------------
-    #  Identity
-    # ------------------------------------------------------------------
 
     @property
     def Name(self) -> str:
@@ -146,15 +182,11 @@ class ReportGeneratorPlugin(PluginBase):
 
     @property
     def Version(self) -> str:
-        return "1.0.0"
+        return "2.0.0"
 
     @property
     def Description(self) -> str:
-        return "Energy savings report and Excel export"
-
-    # ------------------------------------------------------------------
-    #  Lifecycle
-    # ------------------------------------------------------------------
+        return "Energy savings report and Excel export with DL/RL/renewable sheets"
 
     def Validate(self, Context: Dict[str, Any]) -> bool:
         Required = {"PowerData", "OptimizedData", "Config"}
@@ -177,11 +209,13 @@ class ReportGeneratorPlugin(PluginBase):
             OptimizedData=Context["OptimizedData"],
             SavingsSummary=SavingsSummary,
             FilePath=FilePath,
+            ModelComparison=Context.get("ModelComparison"),
+            RLvsStatic=Context.get("RLvsStatic"),
         )
         self._Log.Info(f"Report exported to: {FilePath}")
         self._Log.Blank()
 
-        # ── Final Summary (matches original console output) ─────────────
+        # ── Final Summary ───────────────────────────────────────────────
         SummaryDf = pd.DataFrame(SavingsSummary)
 
         _SummaryLog = Logger(Prefix="=")
@@ -197,10 +231,8 @@ class ReportGeneratorPlugin(PluginBase):
 
         # Add chart file names if available
         ChartPaths = Context.get("ChartPaths", {})
-        if "DemandPrediction" in ChartPaths:
-            print(f"     [FILE] Chart 1      : DemandPrediction.png")
-        if "PowerFactorOptimization" in ChartPaths:
-            print(f"     [FILE] Chart 2      : PowerFactorOptimization.png")
+        for ChartName, ChartPath in ChartPaths.items():
+            print(f"     [FILE] {ChartName:13s}: {os.path.basename(ChartPath)}")
         print("=" * 72)
 
         Context["SavingsSummary"] = SavingsSummary

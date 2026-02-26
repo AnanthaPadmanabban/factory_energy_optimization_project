@@ -14,11 +14,16 @@ for extensibility.
 
 | Feature | Description |
 |---|---|
-| **Synthetic Data Generation** | Realistic hourly factory power data with day/night cycles, weekend reduction, and random fluctuations |
+| **Synthetic Data Generation** | Realistic hourly factory power data with day/night cycles, weekend reduction, random fluctuations, and renewable energy sources (solar + wind) |
 | **AI Demand Prediction** | Random Forest regressor with cyclical time features, R² scoring, and feature importance analysis |
+| **Deep Learning Prediction** | LSTM and Transformer-based demand forecasting with ensemble averaging and model comparison |
 | **Power Factor Correction** | Capacitor bank sizing using the power triangle (Q = P × (tan θ\_current − tan θ\_target)) |
-| **Excel Reporting** | Multi-sheet workbook with raw data, compensation details, and savings summary |
-| **Visualization** | Scatter plots, residual distributions, PF before/after, and demand profile charts |
+| **RL Capacitor Controller** | Deep Q-Network (DQN) agent that learns optimal capacitor bank switching strategies through reinforcement learning |
+| **PF Anomaly Detection** | Isolation Forest + Z-score analysis for detecting abnormal power factor degradation events with severity classification |
+| **THD Estimation** | Total Harmonic Distortion estimation from renewable inverters and true power factor vs displacement power factor analysis |
+| **TOU Cost Optimization** | Time-of-Use tariff-aware power factor correction scheduling with ROI estimation |
+| **Excel Reporting** | Multi-sheet workbook with raw data, compensation details, savings summary, model comparison, RL results, and renewable generation summary |
+| **Visualization** | Scatter plots, residual distributions, PF before/after, demand profiles, deep learning model comparison, RL training curves, and renewable generation charts |
 
 ---
 
@@ -36,9 +41,14 @@ energy_optimization_project/
     │   ├── registry.py          ← Auto-discovery & registration
     │   └── pipeline.py          ← Sequential orchestrator
     ├── plugins/
-    │   ├── data_generator.py    ← Synthetic power data
+    │   ├── data_generator.py    ← Synthetic power data with renewables
     │   ├── demand_predictor.py  ← ML forecasting (scikit-learn)
-    │   ├── power_factor_optimizer.py  ← Capacitor compensation
+    │   ├── deep_demand_predictor.py  ← LSTM + Transformer forecasting
+    │   ├── power_factor_optimizer.py ← Capacitor compensation
+    │   ├── rl_capacitor_controller.py ← DQN-based capacitor switching
+    │   ├── pf_anomaly_detector.py    ← Anomaly detection (IF + Z-score)
+    │   ├── thd_estimator.py     ← Harmonic distortion analysis
+    │   ├── tou_cost_optimizer.py ← TOU tariff-aware PFC scheduling
     │   ├── visualizer.py        ← matplotlib charts
     │   └── report_generator.py  ← Excel export & summary
     ├── utils/
@@ -67,8 +77,10 @@ energy_optimization_project/
 - Python **3.9+**
 
 ```bash
-pip install numpy pandas matplotlib scikit-learn openpyxl pyyaml
+pip install numpy pandas matplotlib scikit-learn openpyxl pyyaml torch
 ```
+
+> **Note:** PyTorch (`torch`) is optional — if not installed, the deep learning predictor and RL controller will be gracefully skipped.
 
 ### Run
 
@@ -84,9 +96,12 @@ python FactoryEnergyOptimizer.py
 
 | File | Description |
 |---|---|
-| `EnergySavingsReport.xlsx` | 3-sheet workbook (raw data, compensation, savings summary) |
+| `EnergySavingsReport.xlsx` | Multi-sheet workbook (raw data, compensation, savings summary, model comparison, RL vs static, renewable summary) |
 | `DemandPrediction.png` | Actual vs predicted demand + residual distribution |
 | `PowerFactorOptimization.png` | PF before/after, capacitor sizing, demand profile |
+| `ModelComparison.png` | R² and MAE comparison across RF, LSTM, Transformer, and Ensemble |
+| `RLTraining.png` | DQN training reward curve and evaluation day performance |
+| `RenewableGeneration.png` | Solar + wind generation overlay with demand and renewable penetration |
 
 ---
 
@@ -104,10 +119,27 @@ model:
   n_estimators: 200
   max_depth: 12
 
+renewable:
+  solar_capacity_kw: 200
+  wind_capacity_kw: 150
+  cloud_cover_factor: 0.3
+
+deep_model:
+  lstm_hidden_size: 64
+  sequence_length: 24
+  epochs: 50
+
+rl_controller:
+  episodes: 200
+  gamma: 0.99
+  capacitor_step_kvar: 50
+
 pipeline:
   - DataGenerator
   - DemandPredictor
+  - DeepDemandPredictor
   - PowerFactorOptimizer
+  - RLCapacitorController
   - Visualizer
   - ReportGenerator
 ```
@@ -146,7 +178,8 @@ PLUGINS = [MyPlugin()]
 
 - **Python 3.9+**
 - **NumPy / Pandas** — data manipulation
-- **scikit-learn** — Random Forest demand prediction
+- **scikit-learn** — Random Forest demand prediction & Isolation Forest anomaly detection
+- **PyTorch** — LSTM, Transformer, and DQN models (optional)
 - **Matplotlib** — visualization
 - **OpenPyXL** — Excel report generation
 - **PyYAML** — configuration management
