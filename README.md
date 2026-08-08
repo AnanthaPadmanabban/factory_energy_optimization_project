@@ -1,4 +1,4 @@
-# Delta Energy Optimizer
+# Factory Energy Optimizer
 
 > **Factory Energy Load Simulator & Optimizer**  
 > Delta Electronics — Power Systems & Data Science Demo
